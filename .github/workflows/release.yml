@@ -1,0 +1,57 @@
+name: Build Windows installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $v = $env:GITHUB_REF_NAME.TrimStart("v") }
+          else { $v = (Get-Content VERSION).Trim() }
+          Set-Content -Path VERSION -Value $v -NoNewline
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Python syntax check
+        shell: pwsh
+        run: python -m py_compile app.py engine.py eq.py eq_window.py premiere_preset.py check_install.py
+
+      - name: Download uv
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -OutFile uv.zip
+          Expand-Archive uv.zip -DestinationPath uvtmp -Force
+          New-Item -ItemType Directory -Force installer\bin | Out-Null
+          Get-ChildItem uvtmp -Recurse -Filter uv.exe | Select-Object -First 1 | Copy-Item -Destination installer\bin\uv.exe
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build installer
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\AboHatemVoice.iss'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AboHatemVoice-Setup-${{ steps.ver.outputs.version }}
+          path: dist/*.exe
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true

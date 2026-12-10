@@ -1,0 +1,11 @@
+numpy<2
+scipy
+sounddevice
+soundfile
+pedalboard
+pyloudnorm
+nara_wpe
+deepfilternet
+clearvoice
+imageio-ffmpeg
+sv-ttk

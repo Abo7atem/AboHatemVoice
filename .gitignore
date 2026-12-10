@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+checkpoints/
+settings.json
+log.txt
+recordings/
+installer/bin/
+dist/
+*.wav
+!examples/*.wav
