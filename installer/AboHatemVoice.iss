@@ -1,6 +1,6 @@
 ; Abo Hatem Voice - Windows installer (Inno Setup 6)
 ; Build:  ISCC.exe /DMyAppVersion=1.0.0 installer\AboHatemVoice.iss
-; Needs installer\bin\uv.exe (the GitHub workflow downloads it).
+; Needs installer\bin\uv.exe and installer\python\ (the GitHub workflow prepares both).
 
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
@@ -51,19 +51,28 @@ Source: "..\examples\*"; DestDir: "{app}\examples"; Flags: ignoreversion recurse
 ; presets: keep the user's own edits when updating
 Source: "..\presets\*"; DestDir: "{app}\presets"; Flags: onlyifdoesntexist recursesubdirs
 Source: "setup_env.bat"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "launch.vbs"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "bin\uv.exe"; DestDir: "{app}\installer\bin"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\installer\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"
 Name: "{autoprograms}\{#MyAppName} - Repair AI engine"; Filename: "{app}\installer\setup_env.bat"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\installer\launch.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\installer\setup_env.bat"; WorkingDir: "{app}"; StatusMsg: "Installing the AI engine (Python, PyTorch, AI models). This downloads about 3 GB and can take a while..."; Flags: waituntilterminated
-Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\app.py"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\installer\setup_env.bat"; WorkingDir: "{app}"; StatusMsg: "Installing the AI engine (PyTorch, AI models). This downloads about 3 GB and can take a while..."; Flags: waituntilterminated
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\installer\launch.vbs"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent; Check: EngineReady
+
+[Code]
+function EngineReady: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\.ready'));
+end;
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\.venv"
+Type: files; Name: "{app}\.ready"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\.uvcache"
 Type: filesandordirs; Name: "{app}\checkpoints"

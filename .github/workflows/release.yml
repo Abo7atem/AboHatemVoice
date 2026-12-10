@@ -35,6 +35,18 @@ jobs:
           New-Item -ItemType Directory -Force installer\bin | Out-Null
           Get-ChildItem uvtmp -Recurse -Filter uv.exe | Select-Object -First 1 | Copy-Item -Destination installer\bin\uv.exe
 
+      - name: Bundle Python 3.12 (real folder, no junctions)
+        shell: pwsh
+        run: |
+          $env:UV_PYTHON_INSTALL_DIR = "$PWD\pyinst"
+          installer\bin\uv.exe python install 3.12
+          $dir = Get-ChildItem pyinst -Directory | Where-Object { $_.Name -match '^cpython-3\.12\.\d+-windows-x86_64' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Select-Object -First 1
+          if (-not $dir) { Get-ChildItem pyinst; throw "Python 3.12 not found" }
+          Copy-Item $dir.FullName -Destination installer\python -Recurse
+          if (Test-Path installer\python\Lib\EXTERNALLY-MANAGED) { Remove-Item installer\python\Lib\EXTERNALLY-MANAGED }
+          installer\python\python.exe --version
+          installer\bin\uv.exe pip install --python installer\python\python.exe --break-system-packages --dry-run numpy
+
       - name: Install Inno Setup
         shell: pwsh
         run: |
